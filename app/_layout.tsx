@@ -1,24 +1,43 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
+import React, { createContext, useState, useContext } from 'react';
 import { Stack } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import 'react-native-reanimated';
 
-import { useColorScheme } from '@/hooks/use-color-scheme';
+interface User {
+  id: number;
+  name: string;
+  email: string;
+}
 
-export const unstable_settings = {
-  anchor: '(tabs)',
-};
+interface AuthContextType {
+  currentUser: User | null;
+  setCurrentUser: (user: User | null) => void;
+  usersTable: User[];
+  setUsersTable: (users: User[]) => void;
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+export function useAuth() {
+  const context = useContext(AuthContext);
+  if (!context) throw new Error('useAuth must be used within an AuthProvider');
+  return context;
+}
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [usersTable, setUsersTable] = useState<User[]>([]);
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
+    <AuthContext.Provider value={{ currentUser, setCurrentUser, usersTable, setUsersTable }}>
+      <Stack screenOptions={{ headerShown: false }}>
+        {!currentUser ? (
+          <Stack.Screen name="auth/login" options={{ title: 'Login', presentation: 'card' }} />
+        ) : (
+          <>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="auth/register" options={{ title: 'Register', presentation: 'card' }} />
+          </>
+        )}
       </Stack>
-      <StatusBar style="auto" />
-    </ThemeProvider>
+    </AuthContext.Provider>
   );
 }

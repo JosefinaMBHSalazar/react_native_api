@@ -1,98 +1,95 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import React, { useState } from 'react';
+import { StyleSheet, Text, View, FlatList, TouchableOpacity, RefreshControl } from 'react-native';
+import { useRouter } from 'expo-router';
+import api from '../../api/axiosConfig';
+import { useAuth } from '../_layout';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+export default function DirectoryScreen() {
+  const router = useRouter();
+  const { currentUser, setCurrentUser, usersTable, setUsersTable } = useAuth();
+  const [refreshing, setRefreshing] = useState(false);
 
-export default function HomeScreen() {
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      const response = await api.get('/api/users');
+      if (response.data.success) {
+        setUsersTable(response.data.users);
+      }
+    } catch (error) {
+      console.error('Failed to sync directory updates:', error);
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const handleLogout = () => {
+    setCurrentUser(null);
+    setUsersTable([]);
+    router.replace('/auth/login');
+  };
+
+  if (!currentUser) {
+    return (
+      <View style={styles.guestContainer}>
+        <Text style={styles.guestTitle}>Access Restricted</Text>
+        <Text style={styles.guestSubtitle}>Please authenticate to view the registered user records database.</Text>
+        <TouchableOpacity style={styles.primaryLinkButton} onPress={() => router.push('/auth/login')}>
+          <Text style={styles.linkButtonText}>Go to Login Screen</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+    <View style={styles.container}>
+      <Text style={styles.welcomeBanner}>Welcome, {currentUser.name} 👋</Text>
+      <Text style={styles.tableLegend}>Global Registered Users Directory</Text>
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+      <FlatList
+        data={usersTable}
+        keyExtractor={(item) => item.id.toString()}
+        contentContainerStyle={styles.tableLayoutWrapper}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor="#007AFF" />
+        }
+        ListHeaderComponent={
+          <View style={styles.headerRow}>
+            <Text style={[styles.headerCell, { flex: 1 }]}>ID</Text>
+            <Text style={[styles.headerCell, { flex: 3 }]}>Name</Text>
+            <Text style={[styles.headerCell, { flex: 4 }]}>Email</Text>
+          </View>
+        }
+        renderItem={({ item }) => (
+          <View style={styles.dataRow}>
+            <Text style={[styles.dataCell, { flex: 1 }]}>{item.id}</Text>
+            <Text style={[styles.dataCell, { flex: 3 }]} numberOfLines={1}>{item.name}</Text>
+            <Text style={[styles.dataCell, { flex: 4 }]} numberOfLines={1}>{item.email}</Text>
+          </View>
+        )}
+      />
+
+      <TouchableOpacity style={styles.logoutActionBtn} onPress={handleLogout}>
+        <Text style={styles.logoutText}>Sign Out</Text>
+      </TouchableOpacity>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
-  },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-  },
+  container: { flex: 1, paddingHorizontal: 16, backgroundColor: '#f8f9fa', paddingTop: 20 },
+  guestContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 40, backgroundColor: '#f8f9fa' },
+  guestTitle: { fontSize: 24, fontWeight: 'bold', color: '#343a40', marginBottom: 12 },
+  guestSubtitle: { fontSize: 15, color: '#6c757d', textAlign: 'center', marginBottom: 30, lineHeight: 22 },
+  primaryLinkButton: { height: 48, backgroundColor: '#007AFF', borderRadius: 8, justifyContent: 'center', paddingHorizontal: 24 },
+  linkButtonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  welcomeBanner: { fontSize: 22, fontWeight: 'bold', color: '#212529', marginBottom: 4 },
+  tableLegend: { fontSize: 14, color: '#6c757d', marginBottom: 20 },
+  tableLayoutWrapper: { backgroundColor: '#fff', borderRadius: 8, borderWidth: 1, borderColor: '#dee2e6', overflow: 'hidden', marginBottom: 20 },
+  headerRow: { flexDirection: 'row', backgroundColor: '#e9ecef', paddingVertical: 12, paddingHorizontal: 10, borderBottomWidth: 1, borderColor: '#dee2e6' },
+  dataRow: { flexDirection: 'row', paddingVertical: 12, paddingHorizontal: 10, borderBottomWidth: 1, borderColor: '#f1f3f5' },
+  headerCell: { fontWeight: 'bold', color: '#495057', fontSize: 13 },
+  dataCell: { color: '#212529', fontSize: 13 },
+  logoutActionBtn: { height: 50, backgroundColor: '#dc3545', borderRadius: 8, justifyContent: 'center', alignItems: 'center', marginBottom: 25 },
+  logoutText: { color: '#fff', fontSize: 16, fontWeight: '600' }
 });
